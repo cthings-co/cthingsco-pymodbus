@@ -6,6 +6,7 @@ import contextlib
 import sys
 import time
 from collections.abc import Callable
+from copy import copy
 from functools import partial
 
 from ..exceptions import ConnectionException
@@ -332,3 +333,45 @@ class ModbusSerialClient(ModbusBaseSyncClient):
             f"<{self.__class__.__name__} at {hex(id(self))} socket={self.socket}, "
             f"framer={self.framer}, timeout={self.comm_params.timeout_connect}>"
         )
+
+
+class ModbusFrameGenerator(ModbusSerialClient):
+    """Build serial requests and decode responses offline.
+
+    ``slave`` selects the device address used when generating requests. Responses
+    can come from any device, as required by passive capture consumers.
+    """
+
+    def __init__(self, framer: FramerType = FramerType.RTU, slave: int = 0) -> None:
+        """Initialize an offline RTU or ASCII generator."""
+        super().__init__(port="DUMMY", framer=framer, timeout=0, retries=0)
+        self.slave = slave
+
+    def build_request(self, request: ModbusPDU) -> bytes:
+        """Frame the request using the configured device address."""
+        message = copy(request)
+        message.dev_id = self.slave
+        return self.framer.buildFrame(message)
+
+    def execute(self, no_response_expected: bool, request: ModbusPDU) -> bytes:
+        """Return the encoded request for offline use."""
+        return self.build_request(request)
+
+    def send(self, request: bytes, addr: tuple | None = None) -> int:
+        """Report the request length without transmitting."""
+        return len(request) if request else 0
+
+    def recv(self, size: int | None) -> bytes:
+        """An offline generator has no receive stream."""
+        return b""
+
+    def connect(self) -> bool:
+        """Keep the generator offline, including inside a context manager."""
+        return False
+
+    def parse_response(self, response: bytes) -> ModbusPDU:
+        """Decode the first available response, accepting any device address."""
+        _, pdu = self.framer.handleFrame(response, 0, 0)
+        if pdu is None:
+            raise ValueError("Failed to decode response")
+        return pdu
