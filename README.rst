@@ -12,6 +12,10 @@ PyModbus - A Python Modbus Stack
    :target: https://gurubase.io/g/pymodbus
    :alt: PyModbus Guru
 
+This fork of `PyModbus <https://github.com/pymodbus-dev/pymodbus>`_ provides
+``pymodbus.client.ModbusFrameGenerator`` for building RTU and ASCII requests
+and decoding responses offline. Install ``cthingsco-pymodbus[serial]``.
+
 Pymodbus is a full Modbus protocol implementation offering a client, server and simulator with synchronous/asynchronous API.
 Please observe that pymodbus follows the standard modbus and have only limited support for non-standard devices.
 
